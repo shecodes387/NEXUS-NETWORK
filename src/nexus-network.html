@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nexus Network - Visual Network Packet Travel Simulator</title>
+<style>
+  :root {
+    --bg: #070B1A;
+    --bg-canvas: #060A18;
+    --panel: #0D1530;
+    --panel2: #142047;
+    --border: #1F2E5E;
+    --blue: #2F6BFF;
+    --cyan: #22E4FF;
+    --purple: #A068FF;
+    --green: #2CFF9A;
+    --yellow: #FFD93B;
+    --red: #FF4D6A;
+    --text: #E8EEFF;
+    --muted: #8593C4;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo-hex {
+    width: 44px; height: 44px;
+    display: grid; place-items: center;
+    background: #0B1B40;
+    border: 2px solid var(--cyan);
+    border-radius: 10px;
+    color: var(--cyan);
+    font-weight: 800; font-size: 20px;
+    box-shadow: 0 0 12px rgba(34,228,255,0.25);
+  }
+  .brand h1 { font-size: 16px; color: var(--cyan); letter-spacing: 0.5px; }
+  .brand p { font-size: 9px; color: var(--muted); }
+
+  .title-mid { text-align: center; }
+  .title-mid h2 { font-size: 19px; letter-spacing: 0.5px; }
+  .title-mid span { font-size: 12px; color: var(--purple); }
+
+  .header-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .btn-concepts {
+    background: transparent; border: 1px solid var(--purple); color: var(--purple);
+    padding: 5px 12px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .btn-concepts:hover { background: var(--panel2); }
+  .status-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--green); }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 8px var(--green); animation: pulse 1.3s infinite alternate;
+  }
+  @keyframes pulse { from { opacity: 0.35; } to { opacity: 1; } }
+  .clock { font-size: 11px; color: var(--muted); }
+
+  /* MAIN LAYOUT */
+  .body-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 230px 1fr 270px;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .sidebar {
+    padding: 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sec-title { font-size: 11px; font-weight: 700; color: var(--cyan); margin-top: 6px; letter-spacing: 0.5px; }
+  label.cap { font-size: 11px; color: var(--muted); display: block; margin-top: 2px; }
+  select {
+    width: 100%; height: 32px; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; font-size: 12px;
+  }
+  button.ctrl {
+    width: 100%; height: 36px; border-radius: 10px; font-size: 12px; font-weight: 700;
+    cursor: pointer; border: 1px solid transparent; transition: 0.15s;
+  }
+  .btn-send { background: var(--blue); color: #fff; margin-top: 6px; }
+  .btn-send:hover { background: #4A82FF; }
+  .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-fail { background: #2A0E1A; border-color: var(--red) !important; color: var(--red); }
+  .btn-fail:hover { background: #4A1830; }
+  .btn-restore { background: #0C2E22; border-color: var(--green) !important; color: var(--green); display: none; }
+  .btn-restore:hover { background: #145038; }
+  .btn-reset { background: var(--panel2); border-color: var(--border) !important; color: var(--text); }
+  .btn-reset:hover { background: #1D2C5E; }
+
+  .msg-box { font-size: 11px; min-height: 16px; line-height: 1.3; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+
+  /* CANVAS CENTER */
+  .canvas-wrap {
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+
+  /* RIGHT PANEL */
+  .right-col { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+  .panel-pad { padding: 12px 14px; }
+  .kv { display: flex; justify-content: space-between; font-size: 11px; padding: 2px 0; gap: 8px; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { font-weight: 700; text-align: right; }
+  .badge {
+    padding: 1px 8px; border-radius: 8px; font-size: 10px; font-weight: 700;
+    background: rgba(133,147,196,0.18); color: var(--muted);
+  }
+  .note { font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.3; }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .stat-box {
+    background: var(--panel2); border-radius: 10px; padding: 6px; text-align: center;
+  }
+  .stat-num { font-size: 20px; font-weight: 800; }
+  .stat-lbl { font-size: 10px; color: var(--muted); }
+  .bar-bg {
+    height: 10px; background: var(--panel2); border-radius: 6px; margin-top: 8px; overflow: hidden;
+  }
+  .bar-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.3s; }
+  .mini-btn {
+    background: transparent; border: none; color: var(--muted); font-size: 10px; cursor: pointer;
+  }
+  .mini-btn:hover { color: var(--text); }
+
+  /* LOG */
+  .log-card { height: 145px; flex-shrink: 0; display: flex; flex-direction: column; padding: 8px 12px; }
+  .log-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .log-legend { display: flex; gap: 12px; font-size: 10px; margin-left: 12px; }
+  .log-box {
+    flex: 1; background: #080D22; border-radius: 10px; padding: 8px 10px;
+    font-family: Consolas, monospace; font-size: 12px; overflow-y: auto; line-height: 1.45;
+  }
+  .log-ts { color: var(--muted); }
+  .lvl-info { color: #CFE0FF; }
+  .lvl-success { color: var(--green); }
+  .lvl-warning { color: var(--yellow); }
+  .lvl-error { color: var(--red); }
+  .lvl-system { color: var(--purple); }
+
+  /* MODAL */
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: none; place-items: center; z-index: 50; padding: 20px;
+  }
+  .modal.open { display: grid; }
+  .modal-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    max-width: 700px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; padding: 18px;
+  }
+  .modal-body { overflow-y: auto; margin-top: 10px; font-size: 13px; line-height: 1.5; }
+  .modal-body h4 { color: var(--purple); margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<header class="card">
+  <div class="brand">
+    <div class="logo-hex">N</div>
+    <div>
+      <h1>NEXUS NETWORK</h1>
+      <p>NETWORK SIMULATION SUITE</p>
+    </div>
+  </div>
+  <div class="title-mid">
+    <h2>VISUAL NETWORK PACKET TRAVEL SIMULATOR</h2>
+    <span>See How Data Travels Through a Network</span>
+  </div>
+  <div class="header-right">
+    <button class="btn-concepts" id="btnConcepts">ℹ CONCEPTS</button>
+    <div class="status-row"><div class="dot" id="statusDot"></div><span id="statusText">SYSTEM ONLINE</span></div>
+    <div class="clock" id="clock"></div>
+  </div>
+</header>
+
+<div class="body-grid">
+  <!-- LEFT CONTROLS -->
+  <aside class="card sidebar">
+    <div class="sec-title">PACKET CONTROLS</div>
+    <label class="cap">Source Computer</label>
+    <select id="srcSel"></select>
+    <label class="cap">Destination Computer</label>
+    <select id="dstSel"></select>
+    <label class="cap">Protocol (simulated)</label>
+    <select id="protoSel">
+      <option value="TCP">TCP</option>
+      <option value="UDP">UDP</option>
+      <option value="ICMP">ICMP</option>
+    </select>
+    <button class="ctrl btn-send" id="btnSend">▶ SEND PACKET</button>
+
+    <div class="sec-title">NETWORK FAILURE</div>
+    <select id="linkSel"></select>
+    <button class="ctrl btn-fail" id="btnFail">✕ SIMULATE FAILURE</button>
+    <button class="ctrl btn-restore" id="btnRestore">↻ RESTORE CONNECTION</button>
+    <button class="ctrl btn-reset" id="btnReset">RESET NETWORK</button>
+    <div class="msg-box" id="ctrlMsg"></div>
+
+    <div class="sec-title">ANIMATION</div>
+    <label class="cap" id="speedLbl">Speed: 1.0x</label>
+    <input type="range" id="speedRange" min="0.5" max="2.5" step="0.25" value="1.0" />
+  </aside>
+
+  <!-- CENTER TOPOLOGY -->
+  <main class="canvas-wrap">
+    <canvas id="netCanvas"></canvas>
+  </main>
+
+  <!-- RIGHT INFO -->
+  <aside class="right-col">
+    <div class="card panel-pad">
+      <div class="sec-title" style="margin-top:0;margin-bottom:6px;">PACKET DETAILS</div>
+      <div class="kv"><span>Packet ID</span><span id="dId">—</span></div>
+      <div class="kv"><span>Source IP</span><span id="dSrc">—</span></div>
+      <div class="kv"><span>Destination IP</span><span id="dDst">—</span></div>
+      <div class="kv"><span>Protocol</span><span id="dProto">—</span></div>
+      <div class="kv"><span>Packet Size</span><span id="dSize">—</span></div>
+      <div class="kv"><span>Current Location</span><span id="dLoc">—</span></div>
+      <div class="kv"><span>Status</span><span class="badge" id="dStatus">IDLE</span></div>
+      <div class="note" id="dNote"></div>
+    </div>
+
+    <div class="card panel-pad">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="sec-title" style="margin-top:0;">NETWORK STATISTICS</div>
+        <button class="mini-btn" id="btnResetStats">reset</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-num" id="sTotal">0</div><div class="stat-lbl">Total Packets</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:var(--green)" id="sDel">0</div><div class="stat-lbl">Delivered</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:var(--red)" id="sDrop">0</div><div class="stat-lbl">Dropped</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:var(--cyan)" id="sRate">0%</div><div class="stat-lbl">Success Rate</div></div>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="sBar"></div></div>
+    </div>
+
+    <div class="card panel-pad">
+      <div class="sec-title" style="margin-top:0;margin-bottom:6px;">DEVICE INFO</div>
+      <div id="infoName" style="font-size:14px;font-weight:700;">Select a device</div>
+      <div id="infoIp" style="font-size:11px;color:var(--cyan);margin:2px 0 6px;"></div>
+      <div id="infoRole" style="font-size:11px;color:var(--muted);line-height:1.4;">
+        Click or hover over any device in the topology to learn what it does.
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- ACTIVITY LOG -->
+<section class="card log-card">
+  <div class="log-head">
+    <div style="display:flex;align-items:center;">
+      <span class="sec-title" style="margin:0;">ACTIVITY LOG</span>
+      <div class="log-legend">
+        <span style="color:var(--green)">● success</span>
+        <span style="color:var(--yellow)">● warning</span>
+        <span style="color:var(--red)">● failure</span>
+      </div>
+    </div>
+    <button class="mini-btn" id="btnClearLog">clear</button>
+  </div>
+  <div class="log-box" id="logBox"></div>
+</section>
+
+<!-- CONCEPTS MODAL -->
+<div class="modal" id="conceptsModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="sec-title" style="font-size:15px;margin:0;">NETWORKING CONCEPTS DEMONSTRATED</span>
+      <button class="btn-concepts" id="btnCloseModal">Close</button>
+    </div>
+    <div class="modal-body" id="conceptsBody"></div>
+  </div>
+</div>
+
+<script>
+// ===================== DATA =====================
+const PC_ROLE = "End device (host). It creates and receives data. Every PC has a unique IP address. If the destination is in another LAN, the PC sends the packet to its gateway (the Router).";
+const SW_ROLE = "Layer 2 device. It connects the devices inside ONE LAN. A switch learns which device is on which port and forwards data only to the port of the destination.";
+const RT_ROLE = "Layer 3 device. It connects DIFFERENT networks (LAN 1 and LAN 2). The router reads the destination IP address and chooses the next hop.";
+
+const DEVICES = {
+  pc1: { id:"pc1", name:"PC 1", ip:"192.168.1.10", kind:"pc", pos:[0.10,0.26], tip:"End device in LAN 1 - creates and receives packets.", role:PC_ROLE },
+  pc2: { id:"pc2", name:"PC 2", ip:"192.168.1.11", kind:"pc", pos:[0.10,0.74], tip:"End device in LAN 1 - creates and receives packets.", role:PC_ROLE },
+  sw1: { id:"sw1", name:"Switch 1", ip:"192.168.1.2", kind:"switch", pos:[0.27,0.50], tip:"Connects PCs inside LAN 1 and forwards data to the right port.", role:SW_ROLE },
+  router: { id:"router", name:"Router", ip:"192.168.1.1", kind:"router", pos:[0.50,0.50], tip:"Connects LAN 1 and LAN 2. Reads the destination IP and forwards.", role:RT_ROLE },
+  sw2: { id:"sw2", name:"Switch 2", ip:"192.168.2.2", kind:"switch", pos:[0.73,0.50], tip:"Connects PCs inside LAN 2 and forwards data to the right port.", role:SW_ROLE },
+  pc3: { id:"pc3", name:"PC 3", ip:"192.168.2.11", kind:"pc", pos:[0.90,0.26], tip:"End device in LAN 2 - creates and receives packets.", role:PC_ROLE },
+  pc4: { id:"pc4", name:"PC 4", ip:"192.168.2.10", kind:"pc", pos:[0.90,0.74], tip:"End device in LAN 2 - creates and receives packets.", role:PC_ROLE },
+};
+
+const LINKS = [["pc1","sw1"],["pc2","sw1"],["sw1","router"],["router","sw2"],["sw2","pc3"],["sw2","pc4"]];
+const ACCENTS = { pc:"#22E4FF", switch:"#A068FF", router:"#2F6BFF" };
+
+const PROTOCOLS = {
+  TCP: { size:[512,1460], summary:"TCP (simulated): connection-oriented, reliable, acknowledged delivery.", start:"TCP selected (simulated): reliable, connection-oriented transfer.", ok:"TCP (simulated): acknowledgement (ACK) returned to the source.", drop:"TCP (simulated): no ACK received - a real TCP stack would retransmit." },
+  UDP: { size:[64,512], summary:"UDP (simulated): connectionless, fast, no delivery guarantee.", start:"UDP selected (simulated): connectionless datagram, no handshake.", ok:"UDP (simulated): datagram delivered, no acknowledgement is used.", drop:"UDP (simulated): datagram lost - UDP does not retransmit." },
+  ICMP: { size:[64,64], summary:"ICMP (simulated): control/diagnostic messages, like ping.", start:"ICMP selected (simulated): Echo Request, like the ping command.", ok:"ICMP (simulated): Echo Reply would now be sent back to the source.", drop:"ICMP (simulated): 'Destination Unreachable' would be reported." }
+};
+
+const CONCEPTS = [
+  ["1. Computer Network Topology", "Two small star networks (LAN 1 and LAN 2) are joined by one router."],
+  ["2. IP Addressing", "192.168.1.x belongs to LAN 1 and 192.168.2.x belongs to LAN 2."],
+  ["3. LAN (Local Area Network)", "A network in a small area built around a switch."],
+  ["4. Switch and its role", "Connects devices inside the same LAN and forwards frames to the destination port."],
+  ["5. Router and its role", "Connects different networks (LAN 1 and LAN 2) using destination IP."],
+  ["6. Packet Switching", "Data is split into packets travelling hop by hop through devices."],
+  ["7. Source and Destination", "Every packet carries source IP and destination IP."],
+  ["8. TCP, UDP and ICMP", "Simulated protocol selections affecting packet size and activity log messages."],
+  ["9. Packet Forwarding", "Moving a packet from input to the correct output port/link."],
+  ["10. Network Failure & Connectivity", "If a link is cut, packets needing that link are dropped until restored."]
+];
+
+// ===================== STATE =====================
+const failedLinks = new Set();
+const linkKey = (a,b) => [a,b].sort().join("|");
+const isLinkUp = (a,b) => !failedLinks.has(linkKey(a,b));
+const linkLabel = (a,b) => `${DEVICES[a].name} ↔ ${DEVICES[b].name}`;
+
+let pktCounter = 0;
+let stats = { delivered: 0, dropped: 0 };
+let selectedDev = null;
+let hoverDev = null;
+let mousePos = { x:0, y:0 };
+
+// Animation state
+let anim = {
+  busy: false, path: [], index: 0, phase: "idle", t0: 0, dur: 0, limit: 1,
+  pos: null, label: "", activeNode: null, activeLink: null, speed: 1.0,
+  trail: [], bursts: [], pkt: null
+};
+
+// ===================== DOM HELPERS =====================
+const $ = id => document.getElementById(id);
+const logBox = $("logBox");
+
+function addLog(msg, level="info") {
+  const d = new Date();
+  const ts = d.toTimeString().slice(0,8);
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="log-ts">[${ts}] </span><span class="lvl-${level}">${msg}</span>`;
+  logBox.appendChild(line);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+function setCtrlMsg(txt, color="var(--muted)") {
+  const el = $("ctrlMsg");
+  el.textContent = txt;
+  el.style.color = color;
+}
+
+function updateClock() {
+  const d = new Date();
+  $("clock").textContent = d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}) + "  " + d.toTimeString().slice(0,8);
+}
+setInterval(updateClock, 1000); updateClock();
+
+function populateSelects() {
+  const pcs = Object.values(DEVICES).filter(d => d.kind === "pc");
+  pcs.forEach(d => {
+    $("srcSel").add(new Option(`${d.name} · ${d.ip}`, d.id));
+    $("dstSel").add(new Option(`${d.name} · ${d.ip}`, d.id));
+  });
+  $("srcSel").value = "pc1";
+  $("dstSel").value = "pc4";
+
+  LINKS.forEach(([a,b]) => $("linkSel").add(new Option(linkLabel(a,b), `${a},${b}`)));
+  $("linkSel").value = "sw1,router";
+
+  $("conceptsBody").innerHTML = CONCEPTS.map(([t,p]) => `<h4>${t}</h4><p>${p}</p>`).join("") +
+    `<h4 style="color:var(--yellow)">Simulation vs Reality</h4><p>This simulator runs in your browser using JavaScript animation and BFS shortest-path routing. No real network traffic is sent.</p>`;
+}
+populateSelects();
+
+function updateStats() {
+  const total = stats.delivered + stats.dropped;
+  const rate = total ? (stats.delivered / total) * 100 : 0;
+  $("sTotal").textContent = total;
+  $("sDel").textContent = stats.delivered;
+  $("sDrop").textContent = stats.dropped;
+  $("sRate").textContent = `${Math.round(rate)}%`;
+  $("sBar").style.width = `${rate}%`;
+  $("sBar").style.background = total === 0 || rate >= 75 ? "var(--green)" : (rate >= 40 ? "var(--yellow)" : "var(--red)");
+}
+
+function setStatusBadge(status) {
+  const colors = { IDLE:"#8593C4", CREATED:"#A068FF", "IN TRANSIT":"#22E4FF", DELIVERED:"#2CFF9A", DROPPED:"#FF4D6A" };
+  const c = colors[status] || "#8593C4";
+  const b = $("dStatus");
+  b.textContent = status;
+  b.style.color = c;
+  b.style.background = c + "28";
+}
+
+function syncFailuresUI() {
+  const n = failedLinks.size;
+  $("btnRestore").style.display = n > 0 ? "block" : "none";
+  const ok = n === 0;
+  $("statusText").textContent = ok ? "SYSTEM ONLINE" : (n === 1 ? "LINK FAILURE" : `${n} LINKS DOWN`);
+  $("statusText").style.color = ok ? "var(--green)" : "var(--red)";
+  $("statusDot").style.background = ok ? "var(--green)" : "var(--red)";
+  $("statusDot").style.boxShadow = `0 0 8px ${ok ? "#2CFF9A" : "#FF4D6A"}`;
+}
+
+// ===================== ROUTING (BFS) =====================
+function findShortestPath(src, dst, ignoreFailures=false) {
+  const adj = {};
+  Object.keys(DEVICES).forEach(k => adj[k] = []);
+  LINKS.forEach(([a,b]) => {
+    if (ignoreFailures || isLinkUp(a,b)) { adj[a].push(b); adj[b].push(a); }
+  });
+  const q = [[src]], visited = new Set([src]);
+  while (q.length) {
+    const path = q.shift();
+    const node = path[path.length - 1];
+    if (node === dst) return path;
+    for (const nxt of adj[node]) {
+      if (!visited.has(nxt)) { visited.add(nxt); q.push([...path, nxt]); }
+    }
+  }
+  return null;
+}
+
+// ===================== HANDLERS =====================
+$("btnSend").onclick = () => {
+  if (anim.busy) return setCtrlMsg("Please wait - a packet is travelling.", "var(--yellow)");
+  const src = $("srcSel").value, dst = $("dstSel").value, proto = $("protoSel").value;
+  if (src === dst) {
+    const m = "Source and destination must be two different computers.";
+    setCtrlMsg(m, "var(--red)"); addLog("Invalid selection: " + m, "warning"); return;
+  }
+  setCtrlMsg("");
+  const live = findShortestPath(src, dst, false);
+  const path = live || findShortestPath(src, dst, true);
+  pktCounter++;
+  const [lo, hi] = PROTOCOLS[proto].size;
+  const size = Math.floor(Math.random() * (hi - lo + 1)) + lo;
+  const pid = `PKT-${String(pktCounter).padStart(4,"0")}-${Math.floor(Math.random()*65535).toString(16).toUpperCase().padStart(4,"0")}`;
+  anim.pkt = { pid, src, dst, proto, size, srcIp: DEVICES[src].ip, dstIp: DEVICES[dst].ip };
+
+  $("dId").textContent = pid;
+  $("dSrc").textContent = anim.pkt.srcIp;
+  $("dDst").textContent = anim.pkt.dstIp;
+  $("dProto").textContent = proto;
+  $("dSize").textContent = `${size} bytes`;
+  $("dLoc").textContent = `At ${DEVICES[src].name}`;
+  $("dNote").textContent = PROTOCOLS[proto].summary;
+  setStatusBadge("CREATED");
+
+  addLog(`Packet ${pid} created: ${DEVICES[src].name} (${anim.pkt.srcIp}) -> ${DEVICES[dst].name} (${anim.pkt.dstIp}), ${proto}, ${size} bytes`);
+  addLog(PROTOCOLS[proto].start);
+  const routeTxt = path.map(d => DEVICES[d].name).join(" -> ");
+  if (live) addLog(`Route calculated: ${routeTxt}`);
+  else addLog(`No working route to ${DEVICES[dst].name}. Planned path: ${routeTxt}`, "warning");
+
+  $("btnSend").disabled = true;
+  $("btnSend").textContent = "TRANSMITTING...";
+  anim.busy = true; anim.path = path; anim.index = 0; anim.label = proto;
+  anim.pos = [...DEVICES[path[0]].pos]; anim.trail = []; anim.activeNode = path[0]; anim.activeLink = null;
+  anim.phase = "pause"; anim.t0 = performance.now(); anim.dur = 450 / anim.speed;
+};
+
+$("btnFail").onclick = () => {
+  const [a,b] = $("linkSel").value.split(",");
+  if (!isLinkUp(a,b)) {
+    setCtrlMsg(`${linkLabel(a,b)} is already down.`, "var(--yellow)");
+    addLog(`Link ${linkLabel(a,b)} is already down.`, "warning"); return;
+  }
+  failedLinks.add(linkKey(a,b));
+  syncFailuresUI();
+  setCtrlMsg(`Link ${linkLabel(a,b)} is DOWN.`, "var(--red)");
+  addLog(`Connection failure: link ${linkLabel(a,b)} is DOWN.`, "error");
+};
+
+$("btnRestore").onclick = () => {
+  const n = failedLinks.size;
+  failedLinks.clear(); syncFailuresUI();
+  setCtrlMsg("Connection restored.", "var(--green)");
+  addLog(`Connection restored: ${n} link(s) back online.`, "success");
+};
+
+$("btnReset").onclick = () => {
+  failedLinks.clear(); syncFailuresUI(); setCtrlMsg("");
+  if (!anim.busy) {
+    anim.activeNode = null; anim.activeLink = null; anim.pos = null; anim.trail = [];
+    selectedDev = null;
+    ["dId","dSrc","dDst","dProto","dSize","dLoc"].forEach(id => $(id).textContent = "—");
+    $("dNote").textContent = ""; setStatusBadge("IDLE");
+  }
+  addLog("Network reset to its original state.", "system");
+};
+
+$("btnResetStats").onclick = () => { stats = { delivered:0, dropped:0 }; updateStats(); addLog("Statistics reset to zero.", "system"); };
+$("btnClearLog").onclick = () => { logBox.innerHTML = ""; };
+$("speedRange").oninput = e => { anim.speed = parseFloat(e.target.value); $("speedLbl").textContent = `Speed: ${anim.speed.toFixed(1)}x`; };
+$("btnConcepts").onclick = () => $("conceptsModal").classList.add("open");
+$("btnCloseModal").onclick = () => $("conceptsModal").classList.remove("open");
+
+// ===================== CANVAS =====================
+const canvas = $("netCanvas");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  canvas.width = r.width * devicePixelRatio;
+  canvas.height = r.height * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+window.addEventListener("resize", resize); resize();
+
+const plot = () => ({ w: canvas.width/devicePixelRatio, h: canvas.height/devicePixelRatio, top: 52, bottom: canvas.height/devicePixelRatio - 40 });
+const toPx = (nx, ny) => { const p = plot(); return [nx * p.w, p.top + ny * (p.bottom - p.top)]; };
+const unitSize = () => { const p = plot(); return Math.max(18, Math.min(44, p.w * 0.042, (p.bottom - p.top) * 0.11)); };
+
+function getDeviceAt(x, y) {
+  const u = unitSize();
+  for (const d of Object.values(DEVICES)) {
+    const [cx, cy] = toPx(...d.pos);
+    if (Math.abs(x - cx) < 1.4*u && (y - cy) > -1.2*u && (y - cy) < 1.9*u) return d.id;
+  }
+  return null;
+}
+
+canvas.onmousemove = e => {
+  const r = canvas.getBoundingClientRect();
+  mousePos = { x: e.clientX - r.left, y: e.clientY - r.top };
+  hoverDev = getDeviceAt(mousePos.x, mousePos.y);
+  canvas.style.cursor = hoverDev ? "pointer" : "default";
+};
+canvas.onmouseleave = () => hoverDev = null;
+canvas.onclick = () => {
+  if (!hoverDev) return;
+  selectedDev = hoverDev;
+  const d = DEVICES[hoverDev];
+  const kind = { pc:"Computer", switch:"Switch", router:"Router" }[d.kind];
+  $("infoName").textContent = `${d.name} · ${kind}`;
+  $("infoName").style.color = ACCENTS[d.kind];
+  $("infoIp").textContent = `IP address: ${d.ip}`;
+  $("infoRole").textContent = d.role;
+  $("infoRole").style.color = "var(--text)";
+};
+
+function stepAnimation(now) {
+  if (!anim.busy) return;
+  const t = (now - anim.t0) / anim.dur;
+  if (anim.phase === "pause" && t >= 1) {
+    const last = anim.path.length - 1;
+    if (anim.index === last) {
+      anim.pkt.status = "DELIVERED";
+      stats.delivered++; updateStats(); setStatusBadge("DELIVERED");
+      anim.bursts.push({ pos: DEVICES[anim.path[last]].pos, color:"#2CFF9A", text:"DELIVERED", start:now, dur:1300 });
+      addLog(`Packet Delivered: ${anim.pkt.pid} reached ${DEVICES[anim.pkt.dst].name} (${anim.pkt.dstIp})`, "success");
+      addLog(PROTOCOLS[anim.pkt.proto].ok);
+      anim.pos = null; anim.trail = []; anim.busy = false; anim.activeLink = null;
+      $("btnSend").disabled = false; $("btnSend").textContent = "▶ SEND PACKET";
+      setTimeout(() => { if (!anim.busy) anim.activeNode = null; }, 700);
+      return;
+    }
+    const a = anim.path[anim.index], b = anim.path[anim.index + 1];
+    if (isLinkUp(a,b)) {
+      anim.limit = 1.0; anim.activeLink = [a,b];
+      if (anim.index === 0) addLog(`Packet sent from ${DEVICES[a].name}`);
+      else addLog(`${DEVICES[a].name} forwarded packet to ${DEVICES[b].name}`);
+      $("dLoc").textContent = `Link: ${DEVICES[a].name} → ${DEVICES[b].name}`;
+      setStatusBadge("IN TRANSIT");
+    } else {
+      anim.limit = 0.45;
+    }
+    anim.phase = "move"; anim.t0 = now; anim.dur = 1050 / anim.speed;
+  } else if (anim.phase === "move") {
+    const a = anim.path[anim.index], b = anim.path[anim.index + 1];
+    const e = (Math.min(t,1)**2 * (3 - 2*Math.min(t,1))) * anim.limit;
+    const pa = DEVICES[a].pos, pb = DEVICES[b].pos;
+    anim.pos = [pa[0] + (pb[0]-pa[0])*e, pa[1] + (pb[1]-pa[1])*e];
+    anim.trail.push([...anim.pos]); if (anim.trail.length > 18) anim.trail.shift();
+    if (t >= 1) {
+      if (anim.limit < 1.0 || !isLinkUp(a,b)) {
+        stats.dropped++; updateStats(); setStatusBadge("DROPPED");
+        $("dLoc").textContent = `Lost before ${DEVICES[b].name}`;
+        anim.bursts.push({ pos:[...anim.pos], color:"#FF4D6A", text:"PACKET DROPPED", start:now, dur:1300 });
+        addLog(`Packet dropped due to connection failure (${linkLabel(a,b)})`, "error");
+        addLog(PROTOCOLS[anim.pkt.proto].drop, "warning");
+        anim.pos = null; anim.trail = []; anim.activeLink = null;
+        anim.phase = "drop"; anim.t0 = now; anim.dur = 1300;
+      } else {
+        anim.index++;
+        const dev = DEVICES[anim.path[anim.index]];
+        anim.pos = [...dev.pos]; anim.activeLink = null; anim.activeNode = dev.id;
+        addLog(anim.index === anim.path.length-1 ? `Packet arrived at ${dev.name} (${dev.ip})` : `Packet received by ${dev.name}`);
+        $("dLoc").textContent = `At ${dev.name}`;
+        anim.phase = "pause"; anim.t0 = now;
+        anim.dur = (anim.index === anim.path.length-1 ? 450 : 600) / anim.speed;
+      }
+    }
+  } else if (anim.phase === "drop" && t >= 1) {
+    anim.busy = false; anim.activeNode = null;
+    $("btnSend").disabled = false; $("btnSend").textContent = "▶ SEND PACKET";
+  }
+}
+
+function drawRoundedRect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+}
+
+function draw(now) {
+  stepAnimation(now);
+  const { w, h, top, bottom } = plot();
+  const u = unitSize();
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle grid
+  ctx.strokeStyle = "rgba(47,107,255,0.08)"; ctx.lineWidth = 1;
+  for (let x=0; x<w; x+=44) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for (let y=0; y<h; y+=44) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+
+  // LAN zones
+  [[0.012, 0.372, "LAN 1 · 192.168.1.0/24"], [0.628, 0.988, "LAN 2 · 192.168.2.0/24"]].forEach(([x1,x2,lbl]) => {
+    drawRoundedRect(x1*w, top-8, (x2-x1)*w, bottom-top+12, 16);
+    ctx.fillStyle = "rgba(47,107,255,0.05)"; ctx.fill();
+    ctx.setLineDash([5,5]); ctx.strokeStyle = "rgba(47,107,255,0.35)"; ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#8593C4"; ctx.font = "bold 10px 'Segoe UI'"; ctx.textAlign = "center";
+    ctx.fillText(lbl, (x1+x2)/2*w, top+8);
+  });
+
+  // Links
+  LINKS.forEach(([a,b], i) => {
+    const p1 = toPx(...DEVICES[a].pos), p2 = toPx(...DEVICES[b].pos);
+    const up = isLinkUp(a,b);
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = up ? "#2CFF9A" : "#FF4D6A";
+    ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10;
+    ctx.lineWidth = up ? 2.5 : 3;
+    if (!up) ctx.setLineDash([7,6]);
+    ctx.beginPath(); ctx.moveTo(...p1); ctx.lineTo(...p2); ctx.stroke();
+    ctx.restore();
+
+    if (up) {
+      for (let k=0; k<2; k++) {
+        const t = ((now/1000)*0.22 + k*0.5 + i*0.13) % 1;
+        ctx.fillStyle = "#2CFF9A";
+        ctx.beginPath(); ctx.arc(p1[0]+(p2[0]-p1[0])*t, p1[1]+(p2[1]-p1[1])*t, 2.5, 0, Math.PI*2); ctx.fill();
+      }
+    } else {
+      const mx = (p1[0]+p2[0])/2, my = (p1[1]+p2[1])/2;
+      ctx.fillStyle = "#2A0A14"; ctx.strokeStyle = "#FF4D6A"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, my, 12, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#FF4D6A"; ctx.font = "bold 12px 'Segoe UI'"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("✕", mx, my);
+      ctx.font = "bold 9px 'Segoe UI'"; ctx.fillText("LINK DOWN", mx, my - 22);
+    }
+  });
+
+  // Active link glow
+  if (anim.activeLink && isLinkUp(...anim.activeLink)) {
+    const p1 = toPx(...DEVICES[anim.activeLink[0]].pos), p2 = toPx(...DEVICES[anim.activeLink[1]].pos);
+    ctx.save(); ctx.strokeStyle = "#22E4FF"; ctx.shadowColor = "#22E4FF"; ctx.shadowBlur = 14; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(...p1); ctx.lineTo(...p2); ctx.stroke(); ctx.restore();
+  }
+
+  // Devices
+  Object.values(DEVICES).forEach(d => {
+    const [cx, cy] = toPx(...d.pos);
+    const acc = ACCENTS[d.kind];
+    if (anim.activeNode === d.id) {
+      const r = u * (1.55 + 0.1*Math.sin(now/140));
+      ctx.save(); ctx.strokeStyle = "#22E4FF"; ctx.shadowColor = "#22E4FF"; ctx.shadowBlur = 12; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke(); ctx.restore();
+    }
+    if (selectedDev === d.id) {
+      ctx.setLineDash([4,4]); ctx.strokeStyle = "#A068FF"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, 1.75*u, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // Icon
+    ctx.fillStyle = "#0A1430"; ctx.strokeStyle = acc; ctx.lineWidth = 2;
+    if (d.kind === "pc") {
+      drawRoundedRect(cx-u, cy-0.7*u, 2*u, 1.1*u, 5); ctx.fill(); ctx.stroke();
+      drawRoundedRect(cx-0.45*u, cy+0.55*u, 0.9*u, 0.14*u, 3); ctx.fill(); ctx.stroke();
+    } else if (d.kind === "switch") {
+      drawRoundedRect(cx-1.25*u, cy-0.48*u, 2.5*u, 0.96*u, 5); ctx.fill(); ctx.stroke();
+      for (let i=0;i<5;i++) {
+        ctx.fillStyle = i%2===0?"#2CFF9A":"#FFD93B";
+        ctx.beginPath(); ctx.arc(cx-0.8*u+i*0.4*u, cy-0.15*u, 0.08*u, 0, Math.PI*2); ctx.fill();
+      }
+    } else {
+      ctx.beginPath(); ctx.moveTo(cx-0.7*u,cy-0.1*u); ctx.lineTo(cx-0.9*u,cy-0.85*u); ctx.moveTo(cx+0.7*u,cy-0.1*u); ctx.lineTo(cx+0.9*u,cy-0.85*u); ctx.stroke();
+      drawRoundedRect(cx-1.1*u, cy-0.15*u, 2.2*u, 0.72*u, 6); ctx.fill(); ctx.stroke();
+      for (let i=0;i<4;i++) {
+        ctx.fillStyle = "#2CFF9A"; ctx.beginPath(); ctx.arc(cx-0.7*u+i*0.3*u, cy+0.12*u, 0.08*u, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#E8EEFF"; ctx.font = `bold ${Math.max(10,u*0.34)}px 'Segoe UI'`;
+    ctx.fillText(d.name, cx, cy + 1.25*u);
+    ctx.fillStyle = "#8593C4"; ctx.font = `${Math.max(9,u*0.26)}px 'Segoe UI'`;
+    ctx.fillText(d.ip, cx, cy + 1.65*u);
+  });
+
+  // Bursts
+  anim.bursts = anim.bursts.filter(b => {
+    const age = (now - b.start) / b.dur;
+    if (age >= 1) return false;
+    const [bx, by] = toPx(...b.pos);
+    ctx.save(); ctx.globalAlpha = 1 - age; ctx.strokeStyle = b.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(bx, by, u*(0.4 + 1.3*age), 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = b.color; ctx.font = "bold 12px 'Segoe UI'"; ctx.textAlign = "center";
+    ctx.fillText(b.text, bx, by - 1.9*u - age*18); ctx.restore();
+    return true;
+  });
+
+  // Packet
+  if (anim.pos) {
+    anim.trail.forEach((pt, idx) => {
+      const f = (idx+1)/anim.trail.length;
+      const [tx, ty] = toPx(...pt);
+      ctx.fillStyle = `rgba(255,217,59,${0.5*f*f})`;
+      ctx.beginPath(); ctx.arc(tx, ty, 2+4*f, 0, Math.PI*2); ctx.fill();
+    });
+    const [px, py] = toPx(...anim.pos);
+    ctx.save(); ctx.shadowColor = "#FFD93B"; ctx.shadowBlur = 14; ctx.fillStyle = "#FFD93B";
+    ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI*2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI*2); ctx.fill();
+    drawRoundedRect(px-20, py-30, 40, 16, 6); ctx.fillStyle = "#FFD93B"; ctx.fill();
+    ctx.fillStyle = "#060A18"; ctx.font = "bold 9px 'Segoe UI'"; ctx.textAlign = "center"; ctx.fillText(anim.label, px, py-22);
+  }
+
+  // HUD
+  ctx.textAlign = "left"; ctx.fillStyle = "#22E4FF"; ctx.font = "bold 12px 'Segoe UI'"; ctx.fillText("NETWORK TOPOLOGY", 18, 22);
+  ctx.fillStyle = "#8593C4"; ctx.font = "10px 'Segoe UI'"; ctx.fillText("Hover or click a device to see its role", 18, 38);
+
+  // Hover tooltip
+  if (hoverDev) {
+    const d = DEVICES[hoverDev];
+    const tx = Math.min(w - 220, mousePos.x + 16), ty = mousePos.y + 18;
+    drawRoundedRect(tx, ty, 205, 50, 8); ctx.fillStyle = "#0B1230"; ctx.strokeStyle = ACCENTS[d.kind]; ctx.lineWidth = 1; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#E8EEFF"; ctx.font = "bold 10px 'Segoe UI'"; ctx.fillText(`${d.name} — ${d.ip}`, tx+8, ty+18);
+    ctx.fillStyle = "#8593C4"; ctx.font = "9px 'Segoe UI'"; ctx.fillText(d.tip.slice(0,42), tx+8, ty+34);
+  }
+
+  requestAnimationFrame(draw);
+}
+
+addLog("NEXUS NETWORK web simulator started.", "system");
+addLog("Topology loaded: 7 devices, 6 links, 2 LANs.", "system");
+addLog("Note: packet movement and TCP/UDP/ICMP are SIMULATED - no real traffic is sent.", "warning");
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
